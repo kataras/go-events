@@ -143,19 +143,9 @@ func Emit(evt EventName, data ...interface{}) {
 }
 
 func (e *emmiter) Emit(evt EventName, data ...interface{}) {
-	e.mu.RLock()
-	defer e.mu.RUnlock()
-
-	if e.evtListeners == nil {
-		return // has no listeners to emit/speak yet
-	}
-	if listeners := e.evtListeners[evt]; len(listeners) > 0 {
-		for i := range listeners {
-			l := listeners[i]
-			if l != nil {
-				l(data...)
-			}
-		}
+	// Snapshot listeners before calling them so callbacks can modify subscriptions.
+	for _, listener := range e.Listeners(evt) {
+		listener(data...)
 	}
 }
 
@@ -219,6 +209,9 @@ func Listeners(evt EventName) []Listener {
 }
 
 func (e *emmiter) Listeners(evt EventName) []Listener {
+	e.mu.RLock()
+	defer e.mu.RUnlock()
+
 	if e.evtListeners == nil {
 		return nil
 	}
