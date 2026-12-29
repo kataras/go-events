@@ -170,3 +170,28 @@ func TestRemoveListener(t *testing.T) {
 
 	e.Emit("my_event")
 }
+
+func TestRemoveListenerDuringEmit(t *testing.T) {
+	e := New()
+	var calls string
+	second := func(...interface{}) { calls += "2" }
+	e.On("test", func(...interface{}) {
+		calls += "1"
+		e.RemoveListener("test", second)
+	}, second, func(...interface{}) { calls += "3" })
+
+	done := make(chan struct{})
+	go func() {
+		e.Emit("test")
+		e.Emit("test")
+		close(done)
+	}()
+	select {
+	case <-done:
+		if calls != "12313" {
+			t.Fatalf("listener order = %q, want 12313", calls)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("RemoveListener blocked during Emit")
+	}
+}
